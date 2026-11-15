@@ -382,7 +382,7 @@ export const FACTORY = [
          lfo1Target: 'droneBeat', lfo1Rate: 0.01126, lfo1Depth: 0.285 } },
   { cat: '環境', name: '霧笛', seed: 1859,                       // 警笛と波。浮標の鐘が中に入る
     p: { fluteLevel: 0.82, noiseLevel: 0.86, bellLevel: 0.45, droneLevel: 0.48, resLevel: 0.3, noiseColor: 0.95, noiseSwell: 0.5,
-         noiseSwellT: 13, flutePitch: 98, fluteBody: 0.9, fluteBreath: 0.2, fluteLen: 5, fluteNotes: 2, fluteGap: 0.7,
+         noiseSwellT: 13, flutePitch: 98, fluteBody: 0.9, fluteBreath: 0.2, fluteLen: 2.4, fluteNotes: 2, fluteGap: 0.817,
          fluteRange: 0.2, fluteGlide: 0.5, fluteVib: 0.05, fluteFar: 0.65, fluteEcho: 0.3, fluteRes: 0.4, echoMix: 0.3,
          echoTime: 0.9, echoFb: 0.4, echoTone: 0.2, bellPitch: 420, bellTimbre: 0.5, bellDecay: 5, bellHard: 0.35, bellNotes: 2,
          bellRate: 1.2, bellGap: 0.88, bellRange: 0, bellFar: 0.8, dronePitch: -12, droneBright: 0.2, subLevel: 0.6,
