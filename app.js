@@ -59,15 +59,25 @@ async function start() {
     node = new AudioWorkletNode(ctx, 'foolsiron', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
     fade = ctx.createGain(); vol = ctx.createGain();
     vol.gain.value = volGain();
-    fade.gain.setValueAtTime(0, ctx.currentTime);
-    fade.gain.linearRampToValueAtTime(1, ctx.currentTime + 3);
-    fadeInEnd = ctx.currentTime + 3;
-    node.port.onmessage = e => { if (e.data.type === 'load') load = e.data; };
+    fade.gain.value = 0;
+    let ready;
+    const warmed = new Promise(res => { ready = res; });
+    node.port.onmessage = e => { if (e.data.type === 'load') load = e.data; else if (e.data.type === 'ready') ready(); };
     load = null;
     node.connect(fade); fade.connect(vol); vol.connect(ctx.destination);   // 消灯試験の結果に従い、直接出力とする
+    $('status').textContent = '暖機中';
+    await ctx.resume();
+    post({ type: 'warm' });
+    await Promise.race([warmed, new Promise(res => setTimeout(res, 5000))]);
     post({ type: 'seed', seed: state.seed });
     post({ values: state.params, snap: true });
-    await ctx.resume();
+    // 暖機が済んでから、間を置いて音量を上げる。先に上げると、動き出しの遅れがクリックになる
+    const t = ctx.currentTime + 0.3;
+    fade.gain.setValueAtTime(0, t);
+    fade.gain.linearRampToValueAtTime(1, t + 3);
+    fadeInEnd = t + 3;
+    const st = ctx.playbackStats;
+    lostBase = st ? [st.underrunEvents || 0, st.underrunDuration || 0] : [0, 0];
     armTimer();
     ticker = setInterval(tick, 1000);
     $('play').textContent = '止める';
@@ -97,8 +107,8 @@ function stop() {
   $('play').disabled = true;
   const t = ctx.currentTime;
   if (fade.gain.cancelAndHoldAtTime) fade.gain.cancelAndHoldAtTime(t); else fade.gain.cancelScheduledValues(t);
-  fade.gain.setTargetAtTime(0, t, 0.35);
-  setTimeout(shutdown, 1600);
+  fade.gain.linearRampToValueAtTime(0, t + 1.2);        // 零まで下げ切ってから閉じる。残したまま閉じるとクリックになる
+  setTimeout(shutdown, 1800);
 }
 
 // タイマーは音の時計の上に予約する。裏でこの頁の処理が間引かれても、絞りは遅れない
@@ -118,12 +128,12 @@ function armTimer() {
 }
 
 // 計器：途切れの回数（ブラウザが数えるもの）と、発音部の負荷
-let load = null;
+let load = null, lostBase = [0, 0];      // lostBase：暖機中（無音）の途切れは数えない
 function showPerf() {
   let s = '緩衝 ' + Math.round(ctx.baseLatency * 1000) + 'ms（' + ctx.sampleRate + 'Hz）';
   if (load) s += '　負荷 ' + load.avg + '%';
   const st = ctx.playbackStats;
-  if (st) s += '　途切れ ' + (st.underrunEvents ?? '?') + ' 回 / ' + (st.underrunDuration ?? 0).toFixed(2) + ' 秒';
+  if (st) s += '　途切れ ' + Math.max(0, (st.underrunEvents || 0) - lostBase[0]) + ' 回 / ' + Math.max(0, (st.underrunDuration || 0) - lostBase[1]).toFixed(2) + ' 秒';
   $('perf').textContent = s;
 }
 

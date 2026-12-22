@@ -1446,6 +1446,23 @@ const LIM_KA = 1 - Math.exp(-1 / (LIM_D / 4)), LIM_KR = 1 - Math.exp(-1 / (0.25 
 class FoolsIron extends AudioWorkletProcessor {
   constructor() {
     super();
+    this.init();
+    this.port.onmessage = e => this.onMsg(e.data);
+  }
+  // 暖機：動き出しの計算は、最適化が済むまで平時の十倍以上重い。無音のうちに全部を回し、状態を元へ戻してから知らせる
+  warm() {
+    const v = { voiceGap: 0, fluteGap: 0, bellGap: 0, voiceCount: '3', noiseFilt: 0.5, noiseFb: 0.3, noiseCrackle: 0.5, noiseBubble: 0.5, echoMix: 0.5, phaserMix: 0.5 };
+    for (const k of ['drone', 'noise', 'res', 'arp', 'voice', 'flute', 'bell']) v[k + 'Level'] = 0.7;
+    this.onMsg({ type: 'seed', seed: 1 }); this.onMsg({ values: v, snap: true });
+    this.flute.left = this.bell.left = 0;
+    for (const s of this.speakers) s.segLeft = 0;
+    const o = [[new Float32Array(128), new Float32Array(128)]], t0 = Date.now();
+    for (let i = 0; i < 500 && Date.now() - t0 < 1500; i++) this.process([], o);
+    this.init();
+    this.port.postMessage({ type: 'ready' });
+  }
+  init() {
+    this.drone = null;
     this.cont = PARAMS.filter(p => p.type !== 'sel');
     this.ci = {}; this.cont.forEach((p, i) => { this.ci[p.id] = i; });
     const nc = this.cont.length;
@@ -1474,7 +1491,6 @@ class FoolsIron extends AudioWorkletProcessor {
     this.lbL = new Float32Array(LIM_D); this.lbR = new Float32Array(LIM_D); this.li = 0; this.lg = 1; this.lt = 1; this.lh = 0;
     this.mt = null;          // 開発用の計器。各部の音量を個別に測る（tools/render.mjs が使う）
     this.seed(1);
-    this.port.onmessage = e => this.onMsg(e.data);
   }
   mk(n) {
     this.bn = n;
@@ -1497,6 +1513,7 @@ class FoolsIron extends AudioWorkletProcessor {
     }
   }
   onMsg(m) {
+    if (m.type === 'warm') { this.warm(); return; }
     if (m.type === 'seed') this.seed(m.seed);
     if (m.type === 'meter') this.mt = { st: new Float64Array(NP * 2), sum: new Float64Array(NP), act: new Float64Array(NP), nAct: new Float64Array(NP), blocks: 0, gr: 0, grMin: 1, grN: 0 };
     if (m.values) {
