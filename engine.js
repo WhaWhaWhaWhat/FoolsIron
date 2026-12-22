@@ -1470,7 +1470,7 @@ class FoolsIron extends AudioWorkletProcessor {
     this.phD = new Phaser(0); this.phN = new Phaser(0.37);
     this.bq = [0, 0, 0, 0, 0, 0, 0, 0];     // 主低域通過の状態 (x1,x2,y1,y2)×2
     this.dc = [0, 0, 0, 0];
-    this.sw = 1;
+    this.sw = 1; this.busy = 0; this.span = 0;
     this.lbL = new Float32Array(LIM_D); this.lbR = new Float32Array(LIM_D); this.li = 0; this.lg = 1; this.lt = 1; this.lh = 0;
     this.mt = null;          // 開発用の計器。各部の音量を個別に測る（tools/render.mjs が使う）
     this.seed(1);
@@ -1562,6 +1562,7 @@ class FoolsIron extends AudioWorkletProcessor {
     if (e > 3e-8) { mt.act[i] += e; mt.nAct[i]++; }
   }
   process(_, outputs) {
+    const t0 = Date.now();
     const out = outputs[0], oL = out[0], oR = out[1] || out[0], n = oL.length;
     if (n > this.bn) this.mk(n);
     this.updateParams(n);
@@ -1694,6 +1695,12 @@ class FoolsIron extends AudioWorkletProcessor {
     }
     this.lg = lmG; this.lt = lmT; this.lh = lmH; this.li = lmI;
     this.sw = sw1;
+    // 負荷：時計は 1ms 刻みだが、足し合わせれば平均は正しく出る
+    this.busy += Date.now() - t0; this.span += n;
+    if (this.span >= SR * 4) {
+      this.port.postMessage({ type: 'load', avg: Math.round(this.busy / (this.span / SR * 1000) * 100) });
+      this.busy = 0; this.span = 0;
+    }
     return true;
   }
 }

@@ -28,13 +28,14 @@ async function makeNode(ctx) {
   }
   // 囲いに拒まれた場合の退避：頁の主スレッドで回す
   let Proc;
-  ENGINE(LIB, ctx.sampleRate, class { constructor() { this.port = { onmessage: null, postMessage() {} }; } }, (_, c) => { Proc = c; });
-  const proc = new Proc(), n = ctx.createScriptProcessor(4096, 0, 2);
+  const n = ctx.createScriptProcessor(4096, 0, 2);
+  ENGINE(LIB, ctx.sampleRate, class { constructor() { this.port = { onmessage: null, postMessage: m => { if (n.port.onmessage) n.port.onmessage({ data: m }); } }; } }, (_, c) => { Proc = c; });
+  const proc = new Proc();
   n.onaudioprocess = e => {
     const L = e.outputBuffer.getChannelData(0), R = e.outputBuffer.getChannelData(1);
     for (let i = 0; i < L.length; i += 128) proc.process([], [[L.subarray(i, i + 128), R.subarray(i, i + 128)]]);
   };
-  Object.defineProperty(n, 'port', { value: { postMessage: m => proc.port.onmessage({ data: m }) } });
+  Object.defineProperty(n, 'port', { value: { onmessage: null, postMessage: m => proc.port.onmessage({ data: m }) } });
   $('route').textContent = ROUTE.main + ' — ' + fails.join(' / ');
   return n;
 }

@@ -53,7 +53,8 @@ async function start() {
   if (ctx || stopping) return;
   $('play').disabled = true;
   try {
-    ctx = new AudioContext({ latencyHint: 'playback' });
+    // 緩衝を広く取る。'playback' では 20ms ほどしか貰えず、携帯では処理の揺れを吸えずに途切れる
+    ctx = new AudioContext({ latencyHint: 0.17 });
     await ctx.audioWorklet.addModule('engine.js');
     node = new AudioWorkletNode(ctx, 'foolsiron', { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] });
     fade = ctx.createGain(); vol = ctx.createGain();
@@ -61,6 +62,8 @@ async function start() {
     fade.gain.setValueAtTime(0, ctx.currentTime);
     fade.gain.linearRampToValueAtTime(1, ctx.currentTime + 3);
     fadeInEnd = ctx.currentTime + 3;
+    node.port.onmessage = e => { if (e.data.type === 'load') load = e.data; };
+    load = null;
     node.connect(fade); fade.connect(vol); vol.connect(ctx.destination);   // 消灯試験の結果に従い、直接出力とする
     post({ type: 'seed', seed: state.seed });
     post({ values: state.params, snap: true });
@@ -114,8 +117,19 @@ function armTimer() {
   }
 }
 
+// 計器：途切れの回数（ブラウザが数えるもの）と、発音部の負荷
+let load = null;
+function showPerf() {
+  let s = '緩衝 ' + Math.round(ctx.baseLatency * 1000) + 'ms（' + ctx.sampleRate + 'Hz）';
+  if (load) s += '　負荷 ' + load.avg + '%';
+  const st = ctx.playbackStats;
+  if (st) s += '　途切れ ' + (st.underrunEvents ?? '?') + ' 回 / ' + (st.underrunDuration ?? 0).toFixed(2) + ' 秒';
+  $('perf').textContent = s;
+}
+
 function tick() {
   if (!ctx || stopping) return;
+  showPerf();
   if (endAt != null && ctx.currentTime >= endAt) { shutdown(); $('status').textContent = 'タイマー満了。停止した'; return; }
   let s = '鳴動中';
   if (endAt != null) {
@@ -382,6 +396,7 @@ function buildFaces() {
     <div class="wide"><label>シード</label><span id="seed" class="val"></span><button id="reseed">振り直す</button></div>
     <div class="wide"><label>マクロ</label><span class="val note">表のパッドと大つまみ</span><button id="zero">中央へ戻す</button></div>
     <p class="note wide">表の下段は、縦の棒が各部の音量、つまみが高低。声・笛・鐘の「間」を広く取れば、時おり聞こえるだけの背景になる。つまみは縦に引いて回す。二度叩くと既定値へ戻る。上辺の秒数は「モーフ」、プリセットを切り替える際にかける時間である。自作のプリセットはこの端末に保存される。別の端末へは「書き出し」で渡す。</p>
+    <p class="note wide" id="perf">鳴らすと、ここに負荷と途切れの回数が出る。</p>
     <div class="wide"><a href="test.html">消灯再生試験</a></div>`;
 }
 
