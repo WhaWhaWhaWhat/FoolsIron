@@ -73,6 +73,7 @@ GitHub Pages で配る： https://whawhawhawhat.github.io/foolsiron/
 | `test.html` | 消灯再生試験。画面を消しても鳴り続けるかを確かめた頁 |
 | `tools/render.mjs` | **開発用**。発音部をブラウザ抜きで回し、WAV に書き出して音量・各部の釣り合い・処理速度を測る |
 | `tools/presets.mjs` | **開発用**。内蔵プリセットを点検する。フェーダーの並びが混ぜ方の規則に適うか、全体の音量と各部の音量はどうか |
+| `tools/artifact.mjs` | **開発用**。claude.ai の artifact に載せる一枚ものを組み立てる。本体には触れない |
 
 ## 動かす
 
